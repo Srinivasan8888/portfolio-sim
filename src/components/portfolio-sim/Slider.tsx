@@ -8,6 +8,7 @@ interface Props {
   onChange: (v: number) => void
   format?: (v: number) => string
   ariaLabel: string
+  marks?: number[]
 }
 
 export default function Slider({
@@ -18,76 +19,84 @@ export default function Slider({
   onChange,
   format = (v) => `${v}`,
   ariaLabel,
+  marks,
 }: Props) {
+  const pct = ((value - min) / (max - min)) * 100
+
   return (
     <div className="ps-slider">
-      <div className="ps-slider-row">
-        <span className="label">{format(min)}</span>
-        <span className="ps-slider-value">{format(value)}</span>
-        <span className="label">{format(max)}</span>
+      <div className="ps-slider-display">
+        <span className="ps-slider-current">{format(value)}</span>
+        <span className="ps-slider-range">
+          {format(min)} – {format(max)}
+        </span>
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        aria-label={ariaLabel}
-        aria-valuetext={format(value)}
-      />
+      <div className="ps-slider-track">
+        <div
+          className="ps-slider-fill"
+          style={{ width: `${pct}%` }}
+          aria-hidden="true"
+        />
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          aria-label={ariaLabel}
+          aria-valuetext={format(value)}
+        />
+      </div>
+      {marks && (
+        <div className="ps-slider-marks">
+          {marks.map((m) => (
+            <span key={m}>{format(m)}</span>
+          ))}
+        </div>
+      )}
       <style jsx>{`
-        .ps-slider { width: 100%; }
-        .ps-slider-row {
+        .ps-slider {
+          width: 100%;
+        }
+        .ps-slider-display {
           display: flex;
           align-items: baseline;
           justify-content: space-between;
-          margin-bottom: 10px;
+          margin-bottom: 14px;
         }
-        .ps-slider-value {
-          font-family: var(--mono);
-          font-variant-numeric: tabular-nums;
-          font-size: var(--fs-result);
-          color: var(--red);
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          font-weight: 600;
+        .ps-slider-current {
+          font-family: var(--font-display);
+          font-weight: 700;
+          font-size: 1.5rem;
+          color: var(--blue-dark);
+          letter-spacing: -0.01em;
         }
-        input[type="range"] {
-          -webkit-appearance: none;
-          appearance: none;
-          background: transparent;
-          width: 100%;
+        .ps-slider-range {
+          font-family: var(--font-body);
+          font-size: 0.82rem;
+          color: var(--ink-muted);
         }
-        input[type="range"]:focus { outline: none; }
-        input[type="range"]::-webkit-slider-runnable-track {
+        .ps-slider-track {
+          position: relative;
+        }
+        .ps-slider-fill {
+          position: absolute;
+          left: 0;
+          top: 50%;
+          transform: translateY(-50%);
           height: 6px;
-          background: var(--paper-dark);
-          border: 1px solid var(--rule);
+          background: var(--blue);
+          border-radius: var(--radius-pill);
+          pointer-events: none;
         }
-        input[type="range"]::-moz-range-track {
-          height: 6px;
-          background: var(--paper-dark);
-          border: 1px solid var(--rule);
-        }
-        input[type="range"]::-webkit-slider-thumb {
-          -webkit-appearance: none;
-          appearance: none;
-          height: 18px;
-          width: 18px;
-          background: var(--red);
-          border: 1px solid var(--ink);
-          cursor: pointer;
-          margin-top: -7px;
-          border-radius: 0;
-        }
-        input[type="range"]::-moz-range-thumb {
-          height: 18px;
-          width: 18px;
-          background: var(--red);
-          border: 1px solid var(--ink);
-          cursor: pointer;
-          border-radius: 0;
+        .ps-slider-marks {
+          margin-top: 10px;
+          display: flex;
+          justify-content: space-between;
+          font-family: var(--font-mono);
+          font-size: 0.72rem;
+          color: var(--ink-muted);
         }
       `}</style>
     </div>

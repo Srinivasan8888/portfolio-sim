@@ -28,14 +28,15 @@ export default function GoalWeights({
   return (
     <div className="ps-goal">
       <div className="ps-goal-head">
-        <span className="label" style={{ color: 'var(--ink)' }}>Return target weighting</span>
+        <span className="label">Importance per return multiple</span>
         <button
           type="button"
           onClick={toggleFineTuning}
           aria-pressed={fineTuning}
           className="ps-finetune"
         >
-          [{fineTuning ? '×' : ' '}] fine tune
+          <span className={`ps-finetune-dot ${fineTuning ? 'is-on' : ''}`} />
+          Enable fine tuning
         </button>
       </div>
 
@@ -52,27 +53,6 @@ export default function GoalWeights({
             >
               <span className="ps-goal-fill" style={{ height: `${h}%` }} />
               <span className="ps-goal-label">{i + 1}x</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="ps-goal-bars-mobile">
-        {weights.map((w, i) => {
-          const pct = (w / MAX) * 100
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => cycle(i)}
-              aria-label={`Weight for ${i + 1}x return, currently ${w}`}
-              className="ps-goal-row"
-            >
-              <span className="ps-goal-row-label">{i + 1}x</span>
-              <span className="ps-goal-row-track">
-                <span className="ps-goal-row-fill" style={{ width: `${pct}%` }} />
-              </span>
-              <span className="ps-goal-row-val">{w}</span>
             </button>
           )
         })}
@@ -99,196 +79,138 @@ export default function GoalWeights({
         </div>
       )}
 
-      <p className="ps-goal-hint">
-        Tap a bar to cycle the weight. Higher weight on Nx tells the optimizer
-        to favour that outcome.
-      </p>
-
       <style jsx>{`
         .ps-goal-head {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 12px;
+          gap: 16px;
+          margin-bottom: 16px;
+          flex-wrap: wrap;
         }
         .ps-finetune {
-          font-family: var(--mono);
-          font-size: var(--fs-tag);
-          text-transform: uppercase;
-          letter-spacing: 0.18em;
-          color: var(--ink-muted);
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-family: var(--font-body);
+          font-size: 0.85rem;
+          font-weight: 500;
+          color: var(--ink-soft);
           background: transparent;
           border: 0;
           cursor: pointer;
-          min-height: 36px;
-          padding: 0 6px;
+          padding: 8px 12px;
+          margin: -8px -12px;
+          border-radius: var(--radius-md);
         }
-        .ps-finetune:hover { color: var(--red); }
+        .ps-finetune:hover {
+          background: var(--surface-soft);
+          color: var(--ink);
+        }
+        .ps-finetune-dot {
+          width: 18px;
+          height: 18px;
+          border-radius: var(--radius-pill);
+          background: var(--rule-strong);
+          position: relative;
+          transition: background var(--dur-fast) var(--ease);
+        }
+        .ps-finetune-dot.is-on {
+          background: var(--blue);
+        }
+        .ps-finetune-dot::after {
+          content: '';
+          position: absolute;
+          inset: 4px;
+          background: #fff;
+          border-radius: var(--radius-pill);
+          transform: scale(0);
+          transition: transform var(--dur-fast) var(--ease);
+        }
+        .ps-finetune-dot.is-on::after {
+          transform: scale(1);
+        }
 
-        /* Desktop horizontal 10 bars */
         .ps-goal-bars {
-          display: none;
+          display: grid;
           grid-template-columns: repeat(10, 1fr);
-          gap: 1px;
-          height: 112px;
+          gap: 4px;
+          height: 140px;
           align-items: end;
-          margin-left: -1px;
-        }
-        @media (min-width: 640px) {
-          .ps-goal-bars { display: grid; }
-          .ps-goal-bars-mobile { display: none; }
         }
         .ps-goal-bar {
           position: relative;
           display: flex;
           flex-direction: column;
           justify-content: flex-end;
+          align-items: center;
           height: 100%;
-          width: 100%;
-          margin-left: -1px;
-          background: var(--paper-dark);
-          border: 1px solid var(--rule);
+          background: var(--surface-soft);
+          border: 0;
+          border-radius: var(--radius-sm);
           cursor: pointer;
-          padding: 0;
+          padding: 4px;
+          overflow: hidden;
+          transition: background var(--dur-fast) var(--ease);
         }
-        .ps-goal-bar:hover { border-color: var(--ink); }
+        .ps-goal-bar:hover {
+          background: var(--blue-faint);
+        }
         .ps-goal-fill {
-          background: var(--red);
-          transition: height 200ms var(--ease-out);
+          width: 100%;
+          background: var(--blue);
+          border-radius: var(--radius-sm);
+          transition: height 200ms var(--ease);
+          min-height: 4px;
         }
         .ps-goal-label {
           position: absolute;
+          bottom: -22px;
           left: 0;
           right: 0;
-          bottom: -20px;
-          font-family: var(--mono);
-          font-variant-numeric: tabular-nums;
-          font-size: var(--fs-tiny);
-          text-transform: uppercase;
-          letter-spacing: 0.18em;
-          color: var(--ink-muted);
           text-align: center;
-        }
-
-        /* Mobile 2-col rows */
-        .ps-goal-bars-mobile {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 1px;
-          margin-left: -1px;
-          margin-top: -1px;
-        }
-        .ps-goal-row {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          margin: -1px 0 0 -1px;
-          padding: 8px 12px;
-          min-height: 48px;
-          background: var(--paper-dark);
-          border: 1px solid var(--rule);
-          cursor: pointer;
-          text-align: left;
-        }
-        .ps-goal-row:hover { border-color: var(--ink); }
-        .ps-goal-row-label {
-          font-family: var(--mono);
-          font-variant-numeric: tabular-nums;
-          font-size: var(--fs-tag);
-          text-transform: uppercase;
-          letter-spacing: 0.18em;
+          font-family: var(--font-mono);
+          font-size: 0.7rem;
           color: var(--ink-muted);
-          width: 28px;
-          flex-shrink: 0;
-        }
-        .ps-goal-row-track {
-          position: relative;
-          flex: 1;
-          height: 8px;
-          background: var(--paper);
-          border: 1px solid var(--rule);
-          overflow: hidden;
-        }
-        .ps-goal-row-fill {
-          position: absolute;
-          inset: 0 auto 0 0;
-          background: var(--red);
-          transition: width 200ms var(--ease-out);
-        }
-        .ps-goal-row-val {
-          font-family: var(--mono);
-          font-variant-numeric: tabular-nums;
-          font-size: var(--fs-tag);
-          color: var(--ink);
-          width: 24px;
-          text-align: right;
-          flex-shrink: 0;
         }
 
-        /* Fine-tune grid */
         .ps-goal-fine {
-          margin-top: 32px;
+          margin-top: 36px;
           display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 1px;
-          margin-left: -1px;
+          grid-template-columns: repeat(5, 1fr);
+          gap: 8px;
         }
-        @media (min-width: 640px) {
-          .ps-goal-fine { grid-template-columns: repeat(10, 1fr); }
+        @media (min-width: 720px) {
+          .ps-goal-fine {
+            grid-template-columns: repeat(10, 1fr);
+          }
         }
         .ps-goal-fine-cell {
           display: flex;
+          flex-direction: column;
           align-items: center;
           gap: 6px;
-          margin: -1px 0 0 -1px;
-          padding: 6px 10px;
-          min-height: 44px;
-          background: var(--paper);
-          border: 1px solid var(--rule);
-        }
-        @media (min-width: 640px) {
-          .ps-goal-fine-cell { flex-direction: column; padding: 4px 2px; gap: 2px; }
         }
         .ps-goal-fine-label {
-          font-family: var(--mono);
-          font-variant-numeric: tabular-nums;
-          font-size: var(--fs-tag);
-          text-transform: uppercase;
-          letter-spacing: 0.18em;
+          font-family: var(--font-mono);
+          font-size: 0.7rem;
           color: var(--ink-muted);
-          width: 28px;
-          flex-shrink: 0;
-        }
-        @media (min-width: 640px) {
-          .ps-goal-fine-label { width: auto; order: 2; }
         }
         .ps-goal-fine-input {
-          flex: 1;
           width: 100%;
-          font-family: var(--mono);
+          font-family: var(--font-mono);
           font-variant-numeric: tabular-nums;
-          font-size: var(--fs-sub);
+          font-size: 0.95rem;
           text-align: center;
-          background: var(--paper);
-          border: 1px solid transparent;
-          padding: 4px;
-          min-height: 36px;
-        }
-        @media (min-width: 640px) {
-          .ps-goal-fine-input { border-color: var(--rule); min-height: 44px; }
+          padding: 8px 4px;
+          background: var(--surface);
+          border: 1px solid var(--rule);
+          border-radius: var(--radius-sm);
+          min-height: 40px;
         }
         .ps-goal-fine-input:focus {
           outline: none;
-          border-color: var(--ink);
-        }
-
-        .ps-goal-hint {
-          margin-top: 24px;
-          font-family: var(--body);
-          font-size: var(--fs-meta);
-          color: var(--ink-muted);
-          line-height: 1.55;
-          max-width: 60ch;
+          border-color: var(--blue);
         }
       `}</style>
     </div>

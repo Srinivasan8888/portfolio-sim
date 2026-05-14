@@ -7,27 +7,31 @@ interface Props {
 export default function KPITile({ label, value, emphasize = false }: Props) {
   return (
     <div className="ps-kpi">
-      <div className="label" style={{ color: 'var(--ink-muted)' }}>{label}</div>
-      <div className={`ps-kpi-value ${emphasize ? 'is-red' : ''}`}>{value}</div>
+      <span className="label">{label}</span>
+      <span className={`ps-kpi-val ${emphasize ? 'is-blue' : ''}`}>{value}</span>
       <style jsx>{`
         .ps-kpi {
-          border: 1px solid var(--ink);
-          background: var(--paper);
-          padding: 18px 16px;
           display: flex;
           flex-direction: column;
-          justify-content: space-between;
-          min-height: 120px;
+          gap: 12px;
+          padding: 20px 22px;
+          background: var(--surface);
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-sm);
+          min-height: 110px;
         }
-        .ps-kpi-value {
-          font-family: var(--serif);
+        .ps-kpi-val {
+          font-family: var(--font-display);
           font-variant-numeric: tabular-nums;
+          font-weight: 700;
+          font-size: clamp(1.6rem, 4vw, 2.1rem);
           line-height: 1;
-          margin-top: 12px;
-          font-size: clamp(2rem, 5vw, 2.6rem);
+          letter-spacing: -0.02em;
           color: var(--ink);
         }
-        .ps-kpi-value.is-red { color: var(--red); }
+        .ps-kpi-val.is-blue {
+          color: var(--blue-dark);
+        }
       `}</style>
     </div>
   )

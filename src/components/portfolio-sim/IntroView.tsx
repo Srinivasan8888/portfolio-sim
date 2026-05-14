@@ -15,7 +15,9 @@ import NumberedStep from './NumberedStep'
 
 interface Props {
   inputs: SimulationInputs
-  setInputs: (next: SimulationInputs | ((s: SimulationInputs) => SimulationInputs)) => void
+  setInputs: (
+    next: SimulationInputs | ((s: SimulationInputs) => SimulationInputs),
+  ) => void
   fineTuning: boolean
   toggleFineTuning: () => void
   preview: SimulationOutput
@@ -30,7 +32,7 @@ const ROI_OPTIONS: { value: ROIUpperBound; label: string }[] = [
   { value: 400, label: '400x' },
   { value: 500, label: '500x' },
   { value: 1000, label: '1000x' },
-  { value: 'unlimited', label: 'Unlim' },
+  { value: 'unlimited', label: 'Unlimited' },
 ]
 
 function fmt(v: number) {
@@ -62,391 +64,368 @@ export default function IntroView({
 
   return (
     <div className="page ps-intro" id="main-content" tabIndex={-1}>
-      {/* Editorial masthead */}
-      <section className="ps-masthead">
-        <span className="counter">Issue 01 · Power-law portfolios</span>
-        <h1 className="ps-title">The Portfolio Simulator</h1>
-        <p className="ps-sub">
-          Configure six factors. We run 80,000 Monte-Carlo portfolios and tell
-          you the optimal investment count for your goal.
-        </p>
-      </section>
-
-      {/* Hero: editorial dek + live preview */}
+      {/* Hero */}
       <section className="ps-hero">
-        <div>
-          <span className="tag tag--accent">Editorial, from the desk</span>
-          <h2 className="ps-hero-title">
-            Finding the right size for an early-stage venture portfolio is more
-            art than science.
-          </h2>
+        <div className="ps-hero-copy">
+          <span className="eyebrow">Portfolio construction</span>
+          <h1 className="ps-hero-title">
+            How many bets should an early-stage fund hold?
+          </h1>
           <p className="ps-hero-body">
-            There is no one-size-fits-all answer. After running billions of
-            simulations, we find fund performance is shaped by six decisions.
-            Walk the six steps below to set your strategy, then open the
-            simulator dashboard for the full picture.
+            Configure the six factors below. We will run tens of thousands of
+            Monte-Carlo portfolios across sixteen candidate sizes and surface
+            the count that best fits the outcome you described.
           </p>
           <div className="ps-hero-actions">
             <button
               type="button"
               onClick={onOpenSimulator}
-              className="btn btn--primary"
+              className="btn btn--primary btn--lg"
             >
-              Open the simulator →
+              Go to the simulator
             </button>
-            <a href="#configure" className="btn btn--ghost">
+            <a href="#configure" className="btn">
               Walk the six steps
             </a>
           </div>
         </div>
 
-        <aside className="ps-preview" aria-labelledby="preview-title">
+        <aside className="ps-hero-preview" aria-labelledby="preview-title">
           <div className="ps-preview-head">
-            <span id="preview-title" className="ps-preview-label">
-              Live preview · updates as you tune
+            <span id="preview-title" className="eyebrow">
+              Live preview
+            </span>
+            <span className="ps-preview-sub">
+              Updates as you tune the steps
             </span>
           </div>
-          <div className="ps-preview-body">
-            <div className="counter">Optimal portfolio size</div>
-            <div className="ps-preview-num">{preview.optimalSize}</div>
-            <div className="counter" style={{ marginTop: 8 }}>
-              Weighted by your goal
-            </div>
-
-            <div className="ps-preview-kpis">
-              <div className="ps-preview-kpi">
-                <span className="label">Median</span>
-                <span className="ps-preview-kpi-val ps-preview-kpi-val--red">
-                  {fmt(preview.optimal.median)}
-                </span>
-              </div>
-              <div className="ps-preview-kpi">
-                <span className="label">Max</span>
-                <span className="ps-preview-kpi-val">
-                  {fmt(preview.optimal.max)}
-                </span>
-              </div>
-              <div className="ps-preview-kpi">
-                <span className="label">Min</span>
-                <span className="ps-preview-kpi-val">
-                  {fmt(preview.optimal.min)}
-                </span>
-              </div>
-            </div>
+          <div className="ps-preview-num-row">
+            <span className="ps-preview-num">{preview.optimalSize}</span>
+            <span className="ps-preview-suffix">
+              <span>optimal</span>
+              <span>portfolio size</span>
+            </span>
+          </div>
+          <div className="ps-preview-kpis">
+            <KPI label="Median" value={fmt(preview.optimal.median)} blue />
+            <KPI label="Maximum" value={fmt(preview.optimal.max)} />
+            <KPI label="Minimum" value={fmt(preview.optimal.min)} />
           </div>
         </aside>
       </section>
 
-      {/* Six-step configurator */}
+      {/* Six factors */}
       <section
         className="ps-config"
         id="configure"
         aria-labelledby="factors-heading"
       >
-        <div className="ps-section-bar">
-          <h2 id="factors-heading" className="ps-section-title">
-            The Six Factors
+        <header className="ps-config-head">
+          <span className="eyebrow">The six factors</span>
+          <h2 id="factors-heading" className="ps-config-title">
+            Set your strategy
           </h2>
-          <span className="counter">§01 to §06 · scroll &amp; configure</span>
+          <p className="ps-config-sub">
+            Each step changes the underlying distribution or capital allocation
+            rule. Tune any of them, then open the simulator.
+          </p>
+        </header>
+
+        <div className="ps-steps">
+          <NumberedStep
+            index={1}
+            eyebrow="Decision quality"
+            title="How do you expect to perform with respect to other funds?"
+            description={
+              inputs.decisionQuality === 'average'
+                ? 'An average fund draws returns from a power-law distribution: 67.1% of cheques land at 0 to 1x, 26.9% at 1 to 5x, 3.1% at 5 to 10x, 1.5% at 10 to 20x, 0.83% at 20 to 50x, and 0.57% above 50x.'
+                : 'An above-average fund shifts mass into the upper tail: 59.1% at 0 to 1x, 30.4% at 1 to 5x, 4.65% at 5 to 10x, 2.6% at 10 to 20x, 1.75% at 20 to 50x, and 1.5% above 50x.'
+            }
+          >
+            <PillToggle
+              value={inputs.decisionQuality}
+              onChange={
+                set<'decisionQuality'>('decisionQuality') as (
+                  v: DecisionQuality,
+                ) => void
+              }
+              options={[
+                { value: 'average', label: 'Average' },
+                { value: 'above_average', label: 'Above average' },
+              ]}
+            />
+          </NumberedStep>
+
+          <NumberedStep
+            index={2}
+            eyebrow="Upper bound on ROI"
+            title="What is the maximum ROI you expect from a single investment?"
+            description="Power-law tails are unbounded in theory. Capping the maximum single-investment return keeps the simulation honest about the outliers your thesis actually targets."
+          >
+            <PillToggle
+              value={inputs.roiUpperBound}
+              onChange={
+                set<'roiUpperBound'>('roiUpperBound') as (
+                  v: ROIUpperBound,
+                ) => void
+              }
+              options={ROI_OPTIONS}
+              size="sm"
+            />
+          </NumberedStep>
+
+          <NumberedStep
+            index={3}
+            eyebrow="Ticket size"
+            title="How do you size each cheque?"
+            description={
+              inputs.ticketSize === 'uniform'
+                ? 'Uniform: every investment receives the same amount.'
+                : inputs.ticketSize === 'passive'
+                  ? 'Passive variable: round dynamics dictate cheque size. The largest cheque can be up to 10x the smallest.'
+                  : 'Active variable: cheque scales with the expected return of each deal, capped at a 10:1 ratio between largest and smallest.'
+            }
+          >
+            <PillToggle
+              value={inputs.ticketSize}
+              onChange={
+                set<'ticketSize'>('ticketSize') as (v: TicketSize) => void
+              }
+              options={[
+                { value: 'uniform', label: 'Uniform' },
+                { value: 'passive', label: 'Passive (variable)' },
+                { value: 'active', label: 'Active (variable)' },
+              ]}
+            />
+          </NumberedStep>
+
+          <NumberedStep
+            index={4}
+            eyebrow="Follow-on reserve"
+            title="What fraction of the fund do you hold back for follow-ons?"
+            description="Reserve capital is allocated across follow-on candidates in proportion to their initial cheque. Each follow-on assumes the next round is 3x larger than the previous."
+          >
+            <Slider
+              value={inputs.followOnReservePct}
+              min={0}
+              max={90}
+              step={10}
+              onChange={set('followOnReservePct')}
+              format={(v) => `${v}%`}
+              ariaLabel="Follow-on reserve percentage"
+              marks={[0, 30, 60, 90]}
+            />
+          </NumberedStep>
+
+          <NumberedStep
+            index={5}
+            eyebrow="Follow-on policy"
+            title="Which investments do you follow on?"
+            description={
+              inputs.followOnPolicy === 'all'
+                ? 'All: every initial investment receives follow-on capital regardless of outcome.'
+                : 'Selected: prioritise investments tracking above 1x. We skip follow-on on 30% of below-1x initials and 10% of above-1x initials.'
+            }
+          >
+            <PillToggle
+              value={inputs.followOnPolicy}
+              onChange={
+                set<'followOnPolicy'>('followOnPolicy') as (
+                  v: FollowOnPolicy,
+                ) => void
+              }
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'selected', label: 'Selected' },
+              ]}
+            />
+          </NumberedStep>
+
+          <NumberedStep
+            index={6}
+            eyebrow="Goal"
+            title="Which fund-level returns are you optimising for?"
+            description="Set the relative importance of each fund-multiple outcome. The optimiser picks the portfolio size whose probability distribution best matches the shape you weight here."
+          >
+            <GoalWeights
+              weights={inputs.goalWeights}
+              fineTuning={fineTuning}
+              setWeight={setGoal}
+              toggleFineTuning={toggleFineTuning}
+            />
+          </NumberedStep>
         </div>
 
-        <NumberedStep
-          index={1}
-          eyebrow="Decision quality"
-          title="How do you expect to perform vs. other funds?"
-          description={
-            inputs.decisionQuality === 'average'
-              ? 'Average funds historically yield 67.1% of investments at 0 to 1x, 26.9% at 1 to 5x, 3.1% at 5 to 10x, 1.5% at 10 to 20x, 0.83% at 20 to 50x, and 0.57% over 50x.'
-              : 'Above-average funds yield 59.1% at 0 to 1x, 30.4% at 1 to 5x, 4.65% at 5 to 10x, 2.6% at 10 to 20x, 1.75% at 20 to 50x, and 1.5% over 50x.'
-          }
-        >
-          <PillToggle
-            value={inputs.decisionQuality}
-            onChange={
-              set<'decisionQuality'>('decisionQuality') as (
-                v: DecisionQuality,
-              ) => void
-            }
-            options={[
-              { value: 'average', label: 'Average' },
-              { value: 'above_average', label: 'Above avg' },
-            ]}
-          />
-        </NumberedStep>
-
-        <NumberedStep
-          index={2}
-          eyebrow="Upper bound on ROI"
-          title="What is the maximum ROI you expect from a single investment?"
-          description="The power-law permits finite probability of extreme outliers. A cap brings the simulation closer to your thesis."
-        >
-          <PillToggle
-            value={inputs.roiUpperBound}
-            onChange={
-              set<'roiUpperBound'>('roiUpperBound') as (
-                v: ROIUpperBound,
-              ) => void
-            }
-            options={ROI_OPTIONS}
-          />
-        </NumberedStep>
-
-        <NumberedStep
-          index={3}
-          eyebrow="Ticket size"
-          title="What is your ticket sizing policy?"
-          description={
-            inputs.ticketSize === 'uniform'
-              ? 'Uniform: same cheque to every investment.'
-              : inputs.ticketSize === 'passive'
-                ? 'Passive (variable): the round dictates the cheque. Max-to-min ratio of 10.'
-                : 'Active (variable): cheque proportional to expected return. Max-to-min ratio of 10.'
-          }
-        >
-          <PillToggle
-            value={inputs.ticketSize}
-            onChange={
-              set<'ticketSize'>('ticketSize') as (v: TicketSize) => void
-            }
-            options={[
-              { value: 'uniform', label: 'Uniform' },
-              { value: 'passive', label: 'Passive' },
-              { value: 'active', label: 'Active' },
-            ]}
-          />
-        </NumberedStep>
-
-        <NumberedStep
-          index={4}
-          eyebrow="Follow-on reserve"
-          title="What fraction of the fund do you reserve for follow-ons?"
-          description="We assume a 3× round-size increase for follow-ons. Reserve capital is split across candidates in proportion to initial cheque size."
-        >
-          <Slider
-            value={inputs.followOnReservePct}
-            min={0}
-            max={90}
-            step={10}
-            onChange={set('followOnReservePct')}
-            format={(v) => `${v}%`}
-            ariaLabel="Follow-on reserve percentage"
-          />
-        </NumberedStep>
-
-        <NumberedStep
-          index={5}
-          eyebrow="Follow-on policy"
-          title="What is your follow-on policy?"
-          description={
-            inputs.followOnPolicy === 'all'
-              ? 'All: follow on every initial investment regardless of outcome.'
-              : 'Selected: prioritise initials with returns above 1x. We skip 30% of those below 1x and 10% of those at or above 1x.'
-          }
-        >
-          <PillToggle
-            value={inputs.followOnPolicy}
-            onChange={
-              set<'followOnPolicy'>('followOnPolicy') as (
-                v: FollowOnPolicy,
-              ) => void
-            }
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'selected', label: 'Selected' },
-            ]}
-          />
-        </NumberedStep>
-
-        <NumberedStep
-          index={6}
-          eyebrow="The goal"
-          title="What returns are you aiming for?"
-          description="Set the relative importance of each fund-return multiple. Higher weight on 5 to 10x pushes toward concentration; weighting 1 to 3x evenly favours diversification."
-        >
-          <GoalWeights
-            weights={inputs.goalWeights}
-            fineTuning={fineTuning}
-            setWeight={setGoal}
-            toggleFineTuning={toggleFineTuning}
-          />
-        </NumberedStep>
-
-        <div className="rule--bold" style={{ marginTop: 16 }} />
-
-        <div className="ps-cta-row">
+        <div className="ps-config-cta">
           <button
             type="button"
             onClick={onOpenSimulator}
-            className="btn btn--primary ps-cta-btn"
+            className="btn btn--primary btn--lg"
           >
-            Open the simulator →
+            Go to the simulator
           </button>
-          <span className="counter">5,000 simulations × 16 portfolio sizes</span>
+          <span className="ps-config-meta">
+            80,000 Monte-Carlo runs across 16 portfolio sizes
+          </span>
         </div>
       </section>
 
       <style jsx>{`
         .ps-intro {
-          padding: 32px 0 48px;
+          padding: 32px 0 64px;
         }
-        .ps-masthead {
-          text-align: center;
-          padding: 16px 0 20px;
-          border-bottom: 1px solid var(--ink);
-        }
-        .ps-title {
-          font-family: var(--serif);
-          font-weight: 900;
-          font-size: clamp(2.4rem, 7vw, var(--fs-masthead));
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          line-height: 1;
-          margin: 12px 0 0;
-        }
-        .ps-sub {
-          margin: 12px auto 0;
-          max-width: 56ch;
-          font-family: var(--mono);
-          font-size: var(--fs-tag);
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          color: var(--ink-muted);
-        }
-
         .ps-hero {
           display: grid;
           grid-template-columns: 1fr;
           gap: 32px;
-          padding: 40px 0 24px;
+          padding: 32px 0 64px;
           align-items: start;
         }
-        @media (min-width: 960px) {
+        @media (min-width: 980px) {
           .ps-hero {
-            grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-            gap: 48px;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 56px;
+            padding-top: 56px;
+            padding-bottom: 80px;
           }
         }
         .ps-hero-title {
-          font-family: var(--serif);
-          font-size: clamp(1.5rem, 3.6vw, 2rem);
-          font-weight: 700;
-          line-height: 1.2;
-          margin: 14px 0 0;
+          font-family: var(--font-display);
+          font-weight: 800;
+          font-size: clamp(2.2rem, 5.5vw, 3.5rem);
+          line-height: 1.05;
+          letter-spacing: -0.025em;
+          color: var(--ink);
+          margin: 20px 0 0;
         }
         .ps-hero-body {
-          margin: 16px 0 0;
-          font-family: var(--body);
-          font-size: var(--fs-result);
-          color: var(--ink-light);
+          margin-top: 20px;
+          font-family: var(--font-body);
+          font-size: 1.08rem;
+          color: var(--ink-soft);
           line-height: 1.6;
-          max-width: 60ch;
+          max-width: 56ch;
         }
         .ps-hero-actions {
           display: flex;
           flex-wrap: wrap;
-          gap: 10px;
-          margin-top: 24px;
+          gap: 12px;
+          margin-top: 32px;
         }
 
-        .ps-preview {
-          background: var(--paper);
-          border: 1px solid var(--ink);
-          align-self: start;
+        .ps-hero-preview {
+          background: linear-gradient(160deg, var(--blue-faint) 0%, var(--surface) 70%);
+          padding: 32px;
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-md);
         }
         .ps-preview-head {
-          background: var(--ink);
-          color: var(--paper);
-          padding: 8px 14px;
-          display: flex;
-          justify-content: space-between;
-        }
-        .ps-preview-label {
-          font-family: var(--mono);
-          font-size: 0.66rem;
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          font-weight: 700;
-        }
-        .ps-preview-body {
-          padding: 24px 20px;
-          background: var(--paper-dark);
-        }
-        .ps-preview-num {
-          font-family: var(--serif);
-          font-variant-numeric: tabular-nums;
-          color: var(--red);
-          line-height: 1;
-          font-size: clamp(3.5rem, 10vw, 5.5rem);
-          margin-top: 8px;
-        }
-        .ps-preview-kpis {
-          margin-top: 24px;
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 1px;
-          margin-left: -1px;
-        }
-        .ps-preview-kpi {
-          background: var(--paper);
-          border: 1px solid var(--ink);
-          margin-left: -1px;
-          padding: 12px;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-        .ps-preview-kpi-val {
-          font-family: var(--serif);
-          font-variant-numeric: tabular-nums;
-          font-size: 1.5rem;
-          line-height: 1;
-          color: var(--ink);
-        }
-        .ps-preview-kpi-val--red { color: var(--red); }
-
-        .ps-config { padding: 32px 0 0; }
-        .ps-section-bar {
           display: flex;
           align-items: baseline;
           justify-content: space-between;
           gap: 12px;
           flex-wrap: wrap;
-          border-bottom: 2px solid var(--ink);
-          padding-bottom: 10px;
-          margin-bottom: 4px;
         }
-        .ps-section-title {
-          font-family: var(--serif);
-          font-size: var(--fs-section);
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-          margin: 0;
+        .ps-preview-sub {
+          font-family: var(--font-body);
+          font-size: 0.78rem;
+          color: var(--ink-muted);
         }
-        @media (min-width: 960px) {
-          .ps-section-title { font-size: var(--fs-hero); }
+        .ps-preview-num-row {
+          display: flex;
+          align-items: baseline;
+          gap: 16px;
+          margin: 24px 0 32px;
+        }
+        .ps-preview-num {
+          font-family: var(--font-display);
+          font-variant-numeric: tabular-nums;
+          font-weight: 800;
+          color: var(--blue-dark);
+          line-height: 1;
+          font-size: clamp(4rem, 11vw, 6rem);
+          letter-spacing: -0.04em;
+        }
+        .ps-preview-suffix {
+          display: flex;
+          flex-direction: column;
+          font-family: var(--font-body);
+          font-size: 0.95rem;
+          color: var(--ink-muted);
+          line-height: 1.3;
+        }
+        .ps-preview-kpis {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 8px;
         }
 
-        .ps-cta-row {
+        .ps-config {
+          padding: 32px 0;
+        }
+        .ps-config-head {
+          max-width: 56ch;
+        }
+        .ps-config-title {
+          font-family: var(--font-display);
+          font-weight: 800;
+          font-size: clamp(1.6rem, 4vw, 2.4rem);
+          letter-spacing: -0.02em;
+          color: var(--ink);
+          margin: 8px 0 0;
+        }
+        .ps-config-sub {
+          margin-top: 12px;
+          font-family: var(--font-body);
+          font-size: 1rem;
+          color: var(--ink-soft);
+          line-height: 1.55;
+        }
+        .ps-steps {
+          margin-top: 32px;
+          border-top: 1px solid var(--rule);
+        }
+        .ps-config-cta {
+          margin-top: 40px;
           display: flex;
           align-items: center;
-          justify-content: space-between;
-          gap: 12px;
           flex-wrap: wrap;
-          padding: 32px 0 0;
+          gap: 16px;
         }
-        .ps-cta-btn {
+        .ps-config-meta {
+          font-family: var(--font-body);
           font-size: 0.85rem;
-          padding: 14px 24px;
-          min-height: 52px;
-        }
-
-        .counter {
-          font-family: var(--mono);
-          font-size: var(--fs-tag);
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
           color: var(--ink-muted);
+        }
+      `}</style>
+    </div>
+  )
+}
+
+function KPI({ label, value, blue }: { label: string; value: string; blue?: boolean }) {
+  return (
+    <div className="ps-pkpi">
+      <span className="label">{label}</span>
+      <span className={`ps-pkpi-val ${blue ? 'is-blue' : ''}`}>{value}</span>
+      <style jsx>{`
+        .ps-pkpi {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          padding: 16px;
+          background: var(--surface);
+          border-radius: var(--radius-md);
+        }
+        .ps-pkpi-val {
+          font-family: var(--font-display);
+          font-variant-numeric: tabular-nums;
+          font-weight: 700;
+          font-size: 1.2rem;
+          letter-spacing: -0.02em;
+          color: var(--ink);
+        }
+        .ps-pkpi-val.is-blue {
+          color: var(--blue-dark);
         }
       `}</style>
     </div>
