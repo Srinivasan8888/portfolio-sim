@@ -109,6 +109,11 @@ a:hover {
   margin: 0 auto;
   padding: 0 24px;
 }
+@media (max-width: 540px) {
+  .page {
+    padding: 0 16px;
+  }
+}
 
 .btn {
   font-family: var(--font-display);

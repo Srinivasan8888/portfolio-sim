@@ -130,7 +130,7 @@ export function SimulatorFooter() {
           thesis before drawing conclusions.
         </p>
         <p className="ps-footer-meta">
-          © {year} Portfolio Simulator · 80,000 Monte-Carlo runs per setting
+          © {year} Portfolio Simulator · 2,000,000 Monte-Carlo runs at the optimum
         </p>
       </div>
       <style jsx>{`

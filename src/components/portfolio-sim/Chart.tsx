@@ -30,13 +30,11 @@ export default function Chart({ results, optimalSize }: Props) {
 
   const active = pinned ?? hover
 
-  const { points, meanPoints, xTicks, yTicks, scaleX, yMax } = useMemo(() => {
+  const { points, xTicks, yTicks, scaleX, yMax } = useMemo(() => {
     const xs = results.map((r) => r.portfolioSize)
     const ys = results.map((r) => r.median)
-    const means = results.map((r) => r.mean)
-    const allY = [...ys, ...means]
     const yMin = 0
-    const yMax = Math.max(...allY) * 1.1 || 1
+    const yMax = Math.max(...ys) * 1.15 || 1
     const xMin = Math.min(...xs)
     const xMax = Math.max(...xs)
 
@@ -50,10 +48,6 @@ export default function Chart({ results, optimalSize }: Props) {
       y: sy(r.median),
       raw: r,
     }))
-    const meanPoints = results.map((r) => ({
-      x: sx(r.portfolioSize),
-      y: sy(r.mean),
-    }))
 
     const xTicks = xs
       .filter((_, i) => i % 2 === 0)
@@ -64,7 +58,7 @@ export default function Chart({ results, optimalSize }: Props) {
       yTicks.push({ y: sy(v), v })
     }
 
-    return { points, meanPoints, xTicks, yTicks, scaleX: sx, yMax }
+    return { points, xTicks, yTicks, scaleX: sx, yMax }
   }, [results])
 
   const medianPath = points
@@ -75,9 +69,6 @@ export default function Chart({ results, optimalSize }: Props) {
       ? medianPath +
         ` L${points[points.length - 1].x} ${H - PAD.bottom} L${points[0].x} ${H - PAD.bottom} Z`
       : ''
-  const meanPath = meanPoints
-    .map((p, i) => (i === 0 ? `M${p.x} ${p.y}` : `L${p.x} ${p.y}`))
-    .join(' ')
 
   const optimalX = scaleX(optimalSize)
   const hoverPoint = active !== null ? points[active] : null
@@ -96,14 +87,6 @@ export default function Chart({ results, optimalSize }: Props) {
           <p className="ps-chart-sub">
             Median return per portfolio size under the selected strategy.
           </p>
-        </div>
-        <div className="ps-chart-legend">
-          <span>
-            <i className="dot solid" /> Median
-          </span>
-          <span>
-            <i className="dot dashed" /> Mean
-          </span>
         </div>
       </header>
 
@@ -192,34 +175,21 @@ export default function Chart({ results, optimalSize }: Props) {
           {/* Area under median */}
           <path d={areaPath} fill="url(#ps-area)" />
 
-          {/* Mean line */}
-          <path
-            d={meanPath}
-            fill="none"
-            stroke={TOK.inkMuted}
-            strokeWidth={1.25}
-            strokeDasharray="4 4"
-          />
-
           {/* Median line */}
           <path d={medianPath} fill="none" stroke={TOK.blue} strokeWidth={2.5} />
 
-          {/* Median dots */}
-          {points.map((p, i) => {
-            const isActive = active === i
-            return (
-              <circle
-                key={`d-${i}`}
-                cx={p.x}
-                cy={p.y}
-                r={isActive ? 5.5 : 3}
-                fill={TOK.blue}
-                stroke={isActive ? '#fff' : TOK.surface}
-                strokeWidth={isActive ? 2 : 1.5}
-                pointerEvents="none"
-              />
-            )
-          })}
+          {/* Only the active point gets a dot (cleaner like the reference) */}
+          {active !== null && points[active] && (
+            <circle
+              cx={points[active].x}
+              cy={points[active].y}
+              r={6}
+              fill={TOK.blue}
+              stroke="#fff"
+              strokeWidth={2.5}
+              pointerEvents="none"
+            />
+          )}
 
           {/* Optimal reference line */}
           <line
@@ -345,8 +315,7 @@ export default function Chart({ results, optimalSize }: Props) {
                       fontSize={10.5}
                       fill={TOK.inkSoft}
                     >
-                      med {hoverPoint.raw.median.toFixed(2)}x · mean{' '}
-                      {hoverPoint.raw.mean.toFixed(2)}x
+                      median return {hoverPoint.raw.median.toFixed(2)}x
                     </text>
                   </g>
                 )
@@ -381,27 +350,6 @@ export default function Chart({ results, optimalSize }: Props) {
           font-size: 0.88rem;
           color: var(--ink-muted);
           margin-top: 6px;
-        }
-        .ps-chart-legend {
-          display: inline-flex;
-          gap: 16px;
-          font-family: var(--font-body);
-          font-size: 0.82rem;
-          color: var(--ink-soft);
-        }
-        .ps-chart-legend span {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-        }
-        .dot {
-          width: 18px;
-          height: 0;
-          border-top: 2px solid var(--blue);
-          display: inline-block;
-        }
-        .dot.dashed {
-          border-top: 2px dashed var(--ink-muted);
         }
         .ps-chart-wrap {
           width: 100%;

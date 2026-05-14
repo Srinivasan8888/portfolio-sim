@@ -55,12 +55,8 @@ export default function IntroView({
     (v: SimulationInputs[K]) =>
       setInputs((s) => ({ ...s, [k]: v }))
 
-  const setGoal = (i: number, v: number) =>
-    setInputs((s) => {
-      const goalWeights = s.goalWeights.slice()
-      goalWeights[i] = v
-      return { ...s, goalWeights }
-    })
+  const setGoalWeights = (next: number[]) =>
+    setInputs((s) => ({ ...s, goalWeights: next }))
 
   return (
     <div className="page ps-intro" id="main-content" tabIndex={-1}>
@@ -72,9 +68,10 @@ export default function IntroView({
             How many bets should an early-stage fund hold?
           </h1>
           <p className="ps-hero-body">
-            Configure the six factors below. We will run tens of thousands of
-            Monte-Carlo portfolios across sixteen candidate sizes and surface
-            the count that best fits the outcome you described.
+            Configure the six factors below. We scan 290 candidate portfolio
+            sizes, then run 2,000,000 Monte-Carlo portfolios at the chosen
+            optimum to surface the count that best fits the outcome you
+            described.
           </p>
           <div className="ps-hero-actions">
             <button
@@ -138,8 +135,8 @@ export default function IntroView({
             title="How do you expect to perform with respect to other funds?"
             description={
               inputs.decisionQuality === 'average'
-                ? 'An average fund draws returns from a power-law distribution: 67.1% of cheques land at 0 to 1x, 26.9% at 1 to 5x, 3.1% at 5 to 10x, 1.5% at 10 to 20x, 0.83% at 20 to 50x, and 0.57% above 50x.'
-                : 'An above-average fund shifts mass into the upper tail: 59.1% at 0 to 1x, 30.4% at 1 to 5x, 4.65% at 5 to 10x, 2.6% at 10 to 20x, 1.75% at 20 to 50x, and 1.5% above 50x.'
+                ? 'Historical data on early-stage fund returns follows a power-law distribution. For an average fund the empirical buckets break down as 67.1% of investments yielding 0 to 1x, 26.9% yielding 1 to 5x, 3.1% yielding 5 to 10x, 1.5% yielding 10 to 20x, 0.83% yielding 20 to 50x, and 0.57% yielding over 50x.'
+                : 'An above-average fund is assumed to land more capital in the upper tail. The buckets shift to 59.1% of investments yielding 0 to 1x, 30.4% yielding 1 to 5x, 4.65% yielding 5 to 10x, 2.6% yielding 10 to 20x, 1.75% yielding 20 to 50x, and 1.5% yielding over 50x.'
             }
           >
             <PillToggle
@@ -160,7 +157,7 @@ export default function IntroView({
             index={2}
             eyebrow="Upper bound on ROI"
             title="What is the maximum ROI you expect from a single investment?"
-            description="Power-law tails are unbounded in theory. Capping the maximum single-investment return keeps the simulation honest about the outliers your thesis actually targets."
+            description="A pure power-law distribution permits arbitrarily large returns with non-zero probability, which inflates expected-value calculations beyond any single-investment outcome a fund can realistically capture over its lifespan. Setting a cap on the maximum ROI brings the simulation closer to the outcomes your thesis actually targets."
           >
             <PillToggle
               value={inputs.roiUpperBound}
@@ -177,13 +174,13 @@ export default function IntroView({
           <NumberedStep
             index={3}
             eyebrow="Ticket size"
-            title="How do you size each cheque?"
+            title="What is your ticket sizing policy?"
             description={
               inputs.ticketSize === 'uniform'
-                ? 'Uniform: every investment receives the same amount.'
+                ? 'Uniform allocates the same amount of capital to every initial investment, ignoring round dynamics and conviction.'
                 : inputs.ticketSize === 'passive'
-                  ? 'Passive variable: round dynamics dictate cheque size. The largest cheque can be up to 10x the smallest.'
-                  : 'Active variable: cheque scales with the expected return of each deal, capped at a 10:1 ratio between largest and smallest.'
+                  ? 'Passive (variable) lets the dynamics of each round dictate the cheque. Cheque sizes therefore vary across investments. We assume a maximum-to-minimum ratio of 10, meaning the largest cheque will be at most ten times the smallest.'
+                  : 'Active (variable) sizes each cheque in proportion to the expected return of the deal, expressing higher conviction with more capital. We assume the same maximum-to-minimum ratio of 10 between the largest and smallest cheques.'
             }
           >
             <PillToggle
@@ -202,8 +199,8 @@ export default function IntroView({
           <NumberedStep
             index={4}
             eyebrow="Follow-on reserve"
-            title="What fraction of the fund do you hold back for follow-ons?"
-            description="Reserve capital is allocated across follow-on candidates in proportion to their initial cheque. Each follow-on assumes the next round is 3x larger than the previous."
+            title="What fraction of the fund do you reserve for follow-on investments?"
+            description="The reserve sits idle until follow-on rounds. We assume each follow-on round is 3x the size of the previous one, which is the implied cheque size required to maintain pro-rata ownership. Reserve capital is split across the follow-on candidates in proportion to each company's initial cheque size."
           >
             <Slider
               value={inputs.followOnReservePct}
@@ -213,18 +210,17 @@ export default function IntroView({
               onChange={set('followOnReservePct')}
               format={(v) => `${v}%`}
               ariaLabel="Follow-on reserve percentage"
-              marks={[0, 30, 60, 90]}
             />
           </NumberedStep>
 
           <NumberedStep
             index={5}
             eyebrow="Follow-on policy"
-            title="Which investments do you follow on?"
+            title="What is your follow-on policy?"
             description={
               inputs.followOnPolicy === 'all'
-                ? 'All: every initial investment receives follow-on capital regardless of outcome.'
-                : 'Selected: prioritise investments tracking above 1x. We skip follow-on on 30% of below-1x initials and 10% of above-1x initials.'
+                ? 'All: every initial investment receives follow-on capital, regardless of how the company is tracking.'
+                : 'Selected: prioritise investments more likely to yield more than 1x. We assume you skip follow-on on 30% of the initial investments that will yield less than 1x, and on 10% of those that will yield more than 1x.'
             }
           >
             <PillToggle
@@ -244,13 +240,13 @@ export default function IntroView({
           <NumberedStep
             index={6}
             eyebrow="Goal"
-            title="Which fund-level returns are you optimising for?"
-            description="Set the relative importance of each fund-multiple outcome. The optimiser picks the portfolio size whose probability distribution best matches the shape you weight here."
+            title="What returns are you aiming for?"
+            description="Tune the relative importance you give to each fund-level return multiple, from 1x through 10x. The optimiser scores every candidate portfolio size by the dot product of your weights and the simulated probabilities of reaching each multiple, then picks the size with the highest score."
           >
             <GoalWeights
               weights={inputs.goalWeights}
               fineTuning={fineTuning}
-              setWeight={setGoal}
+              setWeights={setGoalWeights}
               toggleFineTuning={toggleFineTuning}
             />
           </NumberedStep>
@@ -265,7 +261,7 @@ export default function IntroView({
             Go to the simulator
           </button>
           <span className="ps-config-meta">
-            80,000 Monte-Carlo runs across 16 portfolio sizes
+            2,000,000 Monte-Carlo runs at the optimum, scanned across 290 sizes
           </span>
         </div>
       </section>
@@ -319,6 +315,11 @@ export default function IntroView({
           border-radius: var(--radius-lg);
           box-shadow: var(--shadow-md);
         }
+        @media (max-width: 540px) {
+          .ps-hero-preview {
+            padding: 24px 20px;
+          }
+        }
         .ps-preview-head {
           display: flex;
           align-items: baseline;
@@ -336,6 +337,7 @@ export default function IntroView({
           align-items: baseline;
           gap: 16px;
           margin: 24px 0 32px;
+          flex-wrap: wrap;
         }
         .ps-preview-num {
           font-family: var(--font-display);
@@ -343,7 +345,7 @@ export default function IntroView({
           font-weight: 800;
           color: var(--blue-dark);
           line-height: 1;
-          font-size: clamp(4rem, 11vw, 6rem);
+          font-size: clamp(3.5rem, 14vw, 6rem);
           letter-spacing: -0.04em;
         }
         .ps-preview-suffix {

@@ -8,7 +8,6 @@ interface Props {
   onChange: (v: number) => void
   format?: (v: number) => string
   ariaLabel: string
-  marks?: number[]
 }
 
 export default function Slider({
@@ -19,9 +18,12 @@ export default function Slider({
   onChange,
   format = (v) => `${v}`,
   ariaLabel,
-  marks,
 }: Props) {
   const pct = ((value - min) / (max - min)) * 100
+
+  // Build every step position so users can see each option on the track.
+  const ticks: number[] = []
+  for (let v = min; v <= max; v += step) ticks.push(v)
 
   return (
     <div className="ps-slider">
@@ -31,12 +33,27 @@ export default function Slider({
           {format(min)} – {format(max)}
         </span>
       </div>
+
       <div className="ps-slider-track">
         <div
           className="ps-slider-fill"
           style={{ width: `${pct}%` }}
           aria-hidden="true"
         />
+        <div className="ps-slider-ticks" aria-hidden="true">
+          {ticks.map((t) => {
+            const tickPct = ((t - min) / (max - min)) * 100
+            const active = t === value
+            const passed = t < value
+            return (
+              <span
+                key={t}
+                className={`ps-slider-tick ${active ? 'is-active' : ''} ${passed ? 'is-passed' : ''}`}
+                style={{ left: `${tickPct}%` }}
+              />
+            )
+          })}
+        </div>
         <input
           type="range"
           min={min}
@@ -48,13 +65,26 @@ export default function Slider({
           aria-valuetext={format(value)}
         />
       </div>
-      {marks && (
-        <div className="ps-slider-marks">
-          {marks.map((m) => (
-            <span key={m}>{format(m)}</span>
-          ))}
-        </div>
-      )}
+
+      <div className="ps-slider-marks" aria-hidden="true">
+        {ticks.map((t) => {
+          const tickPct = ((t - min) / (max - min)) * 100
+          const active = t === value
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => onChange(t)}
+              className={`ps-slider-mark ${active ? 'is-active' : ''}`}
+              style={{ left: `${tickPct}%` }}
+              tabIndex={-1}
+            >
+              {format(t)}
+            </button>
+          )
+        })}
+      </div>
+
       <style jsx>{`
         .ps-slider {
           width: 100%;
@@ -79,6 +109,9 @@ export default function Slider({
         }
         .ps-slider-track {
           position: relative;
+          height: 28px;
+          display: flex;
+          align-items: center;
         }
         .ps-slider-fill {
           position: absolute;
@@ -89,14 +122,68 @@ export default function Slider({
           background: var(--blue);
           border-radius: var(--radius-pill);
           pointer-events: none;
+          z-index: 1;
+        }
+        .ps-slider-ticks {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          z-index: 2;
+        }
+        .ps-slider-tick {
+          position: absolute;
+          top: 50%;
+          width: 2px;
+          height: 10px;
+          margin-left: -1px;
+          background: var(--rule-strong);
+          transform: translateY(-50%);
+          border-radius: 1px;
+          transition:
+            background var(--dur-fast) var(--ease),
+            height var(--dur-fast) var(--ease);
+        }
+        .ps-slider-tick.is-passed {
+          background: rgba(255, 255, 255, 0.75);
+        }
+        .ps-slider-tick.is-active {
+          background: var(--blue-dark);
+          height: 14px;
         }
         .ps-slider-marks {
+          position: relative;
+          height: 24px;
           margin-top: 10px;
-          display: flex;
-          justify-content: space-between;
+        }
+        .ps-slider-mark {
+          position: absolute;
+          top: 0;
+          transform: translateX(-50%);
           font-family: var(--font-mono);
-          font-size: 0.72rem;
+          font-variant-numeric: tabular-nums;
+          font-size: 0.7rem;
           color: var(--ink-muted);
+          background: transparent;
+          border: 0;
+          padding: 4px 6px;
+          cursor: pointer;
+          border-radius: var(--radius-sm);
+          transition: color var(--dur-fast) var(--ease);
+          white-space: nowrap;
+        }
+        .ps-slider-mark:hover {
+          color: var(--ink);
+          background: var(--surface);
+        }
+        .ps-slider-mark.is-active {
+          color: var(--blue-dark);
+          font-weight: 600;
+        }
+        @media (max-width: 540px) {
+          .ps-slider-mark {
+            font-size: 0.65rem;
+            padding: 2px 3px;
+          }
         }
       `}</style>
     </div>

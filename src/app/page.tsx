@@ -8,7 +8,7 @@ import PortfolioSimulatorApp from '@/components/portfolio-sim/PortfolioSimulator
 export const metadata: Metadata = {
   title: 'Portfolio Simulator',
   description:
-    'Monte-Carlo your early-stage venture capital portfolio construction. Configure six factors. We simulate 80,000 portfolios across 16 size candidates and surface the optimal investment count for your goal.',
+    'Monte-Carlo your early-stage venture capital portfolio construction. Configure six factors. We scan 290 candidate sizes and run 2,000,000 portfolios at the chosen optimum to surface the best investment count for your goal.',
   openGraph: {
     title: 'Portfolio Simulator',
     description:

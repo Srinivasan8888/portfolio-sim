@@ -60,12 +60,8 @@ export default function DashboardView({
     (v: SimulationInputs[K]) =>
       setInputs((s) => ({ ...s, [k]: v }))
 
-  const setGoal = (i: number, v: number) =>
-    setInputs((s) => {
-      const goalWeights = s.goalWeights.slice()
-      goalWeights[i] = v
-      return { ...s, goalWeights }
-    })
+  const setGoalWeights = (next: number[]) =>
+    setInputs((s) => ({ ...s, goalWeights: next }))
 
   return (
     <div className="page ps-dash" id="main-content" tabIndex={-1}>
@@ -169,7 +165,7 @@ export default function DashboardView({
               <GoalWeights
                 weights={inputs.goalWeights}
                 fineTuning={fineTuning}
-                setWeight={setGoal}
+                setWeights={setGoalWeights}
                 toggleFineTuning={toggleFineTuning}
               />
             </Block>

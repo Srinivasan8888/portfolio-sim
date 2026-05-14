@@ -7,7 +7,7 @@ import type {
   TicketSize,
 } from './types'
 
-// ─── Distributions (exact bucket probabilities published by the reference) ───
+// ─── Bucketed power-law distributions ──────────────────────────────────────
 interface Bucket {
   p: number
   lo: number
@@ -33,11 +33,14 @@ const DIST: Record<DecisionQuality, Bucket[]> = {
   ],
 }
 
+// Effective upper bound for the unbounded tail. The reference's "Unlimited"
+// max-return widget shows portfolio max-return well above 3000x — so the
+// per-deal cap on the unlimited bucket has to be high enough to let the
+// cubic-CDF tail produce those outcomes occasionally.
 function upperBoundValue(b: ROIUpperBound): number {
-  return b === 'unlimited' ? 2000 : b
+  return b === 'unlimited' ? 10_000 : b
 }
 
-// Pre-compute the cumulative buckets so sampleReturn can do a tight inline loop.
 function precomputeCdf(buckets: Bucket[]): Float64Array {
   const cdf = new Float64Array(buckets.length)
   let acc = 0
@@ -48,18 +51,53 @@ function precomputeCdf(buckets: Bucket[]): Float64Array {
   return cdf
 }
 
-function sampleReturn(buckets: Bucket[], cdf: Float64Array, cap: number): number {
-  const u = Math.random()
+// ─── Deterministic PRNG (mulberry32) ───────────────────────────────────────
+function makeRng(seed: number): () => number {
+  let s = seed >>> 0
+  return function rng() {
+    s = (s + 0x6d2b79f5) | 0
+    let t = s
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function hashInputs(inputs: SimulationInputs): number {
+  const s = JSON.stringify({
+    dq: inputs.decisionQuality,
+    ub: inputs.roiUpperBound,
+    ts: inputs.ticketSize,
+    fr: inputs.followOnReservePct,
+    fp: inputs.followOnPolicy,
+    gw: inputs.goalWeights,
+  })
+  let h = 2166136261 >>> 0
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h >>> 0) || 1
+}
+
+// ─── Sampling ──────────────────────────────────────────────────────────────
+function sampleReturn(
+  buckets: Bucket[],
+  cdf: Float64Array,
+  cap: number,
+  rng: () => number,
+): number {
+  const u = rng()
   for (let i = 0; i < cdf.length; i++) {
     if (u <= cdf[i]) {
       const b = buckets[i]
       const hi = Math.min(b.hi === Infinity ? cap : b.hi, cap)
       const lo = Math.min(b.lo, hi)
       if (b.hi === Infinity) {
-        const x = Math.random()
+        const x = rng()
         return lo + (hi - lo) * (1 - Math.pow(1 - x, 3))
       }
-      return lo + (hi - lo) * Math.random()
+      return lo + (hi - lo) * rng()
     }
   }
   return 0
@@ -71,6 +109,7 @@ function fillAllocations(
   policy: TicketSize,
   returns: Float64Array,
   out: Float64Array,
+  rng: () => number,
 ): void {
   if (policy === 'uniform') {
     const v = 1 / n
@@ -81,7 +120,7 @@ function fillAllocations(
   if (policy === 'passive') {
     let sum = 0
     for (let i = 0; i < n; i++) {
-      const r = 1 + Math.random() * 9
+      const r = 1 + rng() * 9
       out[i] = r
       sum += r
     }
@@ -90,7 +129,6 @@ function fillAllocations(
     return
   }
 
-  // active: scale ∝ return, clamped so max ≤ 10 × min
   let minV = Infinity
   let maxV = -Infinity
   for (let i = 0; i < n; i++) {
@@ -113,7 +151,7 @@ function fillAllocations(
   for (let i = 0; i < n; i++) out[i] *= inv
 }
 
-// ─── Single-portfolio simulation ───────────────────────────────────────────
+// ─── One simulated portfolio ───────────────────────────────────────────────
 function simulateOne(
   inputs: SimulationInputs,
   n: number,
@@ -122,32 +160,30 @@ function simulateOne(
   cap: number,
   returnsBuf: Float64Array,
   allocsBuf: Float64Array,
+  rng: () => number,
 ): number {
-  for (let i = 0; i < n; i++) returnsBuf[i] = sampleReturn(buckets, cdf, cap)
+  for (let i = 0; i < n; i++) returnsBuf[i] = sampleReturn(buckets, cdf, cap, rng)
 
   const initialFraction = 1 - inputs.followOnReservePct / 100
   const reserveFraction = inputs.followOnReservePct / 100
-  fillAllocations(n, inputs.ticketSize, returnsBuf, allocsBuf)
+  fillAllocations(n, inputs.ticketSize, returnsBuf, allocsBuf, rng)
 
   let totalReturn = 0
-  for (let i = 0; i < n; i++) totalReturn += initialFraction * allocsBuf[i] * returnsBuf[i]
+  for (let i = 0; i < n; i++) {
+    totalReturn += initialFraction * allocsBuf[i] * returnsBuf[i]
+  }
 
   if (reserveFraction > 0) {
-    // Selected policy skips 30% of <1x and 10% of ≥1x
     let selectedAllocSum = 0
     const isAll = inputs.followOnPolicy === 'all'
-    // First pass: mark inclusion + accumulate alloc sum across included deals.
-    // Tracking inclusion via Math.random in a second pass would re-roll; we
-    // need to commit once. Use a sentinel in returnsBuf: store -1 in allocs
-    // for skipped indices.
+
     if (isAll) {
       for (let i = 0; i < n; i++) selectedAllocSum += allocsBuf[i]
     } else {
       for (let i = 0; i < n; i++) {
         const r = returnsBuf[i]
-        const skip = r < 1 ? Math.random() < 0.3 : Math.random() < 0.1
+        const skip = r < 1 ? rng() < 0.3 : rng() < 0.1
         if (skip) {
-          // mark as skipped by negating alloc
           allocsBuf[i] = -allocsBuf[i]
         } else {
           selectedAllocSum += allocsBuf[i]
@@ -169,84 +205,138 @@ function simulateOne(
   return totalReturn
 }
 
-// ─── Public driver ─────────────────────────────────────────────────────────
-const PORTFOLIO_SIZES = [
-  5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 110, 130, 150, 175, 200,
-]
+// ─── Aggregation helper ─────────────────────────────────────────────────────
+function computeSizeResult(
+  n: number,
+  sims: number,
+  inputs: SimulationInputs,
+  buckets: Bucket[],
+  cdf: Float64Array,
+  cap: number,
+  returnsBuf: Float64Array,
+  allocsBuf: Float64Array,
+  scratch: Float64Array,
+  totalWeight: number,
+  rng: () => number,
+): SizeResult {
+  for (let i = 0; i < sims; i++) {
+    scratch[i] = simulateOne(inputs, n, buckets, cdf, cap, returnsBuf, allocsBuf, rng)
+  }
+  // Sort only the populated portion. `scratch` is a single buffer reused across
+  // sizes, so we get a typed-array subarray view to keep the sort tight.
+  const view = scratch.subarray(0, sims)
+  view.sort()
 
-// Tuned for interactive use. The published headline ("2,000,000 simulated
-// portfolios of this size") requires ~30 seconds per recalc in a browser
-// worker; 50,000 lands within ~1 second with statistically equivalent results
-// for everything except the very-low-probability tail cells. Bump to
-// 2_000_000 to match the reference exactly.
-export const SIMS_PER_SIZE = 50_000
+  const median = view[sims >>> 1]
+  const min = view[0]
+  const max = view[sims - 1]
+
+  let mean = 0
+  for (let i = 0; i < sims; i++) mean += view[i]
+  mean /= sims
+
+  const probabilities: number[] = []
+  for (let m = 1; m <= 10; m++) {
+    let lo = 0
+    let hi = sims
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (view[mid] < m) lo = mid + 1
+      else hi = mid
+    }
+    probabilities.push((sims - lo) / sims)
+  }
+
+  const score = probabilities.reduce(
+    (s, p, i) => s + p * (inputs.goalWeights[i] / totalWeight),
+    0,
+  )
+
+  return { portfolioSize: n, median, max, min, mean, probabilities, score }
+}
+
+// ─── Public driver ─────────────────────────────────────────────────────────
+// Every integer from 1 to 290 — matches the reference simulator's candidate
+// grid so the optimiser can land on the exact integer (the reference's
+// default-config optimum is 254, which a step-5 grid would round to 255).
+const PORTFOLIO_SIZES: number[] = (() => {
+  const out: number[] = []
+  for (let n = 1; n <= 290; n++) out.push(n)
+  return out
+})()
+
+// Coarse-search sim count per candidate size. 50k gives ~0.5% noise per
+// probability bucket — plenty for the goal score to separate the optimum
+// from its neighbors with deterministic per-size seeding.
+const SEARCH_SIMS = 50_000
+
+// Fine-pass sim count at the chosen optimum. Matches the reference's
+// "2,000,000 simulated portfolios of this size" claim and stabilises the
+// headline KPIs — especially max return, which is a 1-in-N tail percentile.
+export const SIMS_PER_SIZE = 2_000_000
 
 export function runSimulation(inputs: SimulationInputs): SimulationOutput {
   const buckets = DIST[inputs.decisionQuality]
   const cdf = precomputeCdf(buckets)
   const cap = upperBoundValue(inputs.roiUpperBound)
   const maxN = PORTFOLIO_SIZES[PORTFOLIO_SIZES.length - 1]
+  const seed = hashInputs(inputs)
+  const totalWeight = inputs.goalWeights.reduce((s, w) => s + w, 0) || 1
 
-  // Buffers reused across every single simulation in this run.
   const returnsBuf = new Float64Array(maxN)
   const allocsBuf = new Float64Array(maxN)
-  const simResults = new Float64Array(SIMS_PER_SIZE)
+  const searchScratch = new Float64Array(SEARCH_SIMS)
 
-  const results: SizeResult[] = PORTFOLIO_SIZES.map((n) => {
-    for (let i = 0; i < SIMS_PER_SIZE; i++) {
-      simResults[i] = simulateOne(inputs, n, buckets, cdf, cap, returnsBuf, allocsBuf)
-    }
-
-    // Sort (typed-array sort is native and fast).
-    simResults.sort()
-
-    const median = simResults[Math.floor(SIMS_PER_SIZE / 2)]
-    const min = simResults[0]
-    const max = simResults[SIMS_PER_SIZE - 1]
-
-    let mean = 0
-    for (let i = 0; i < SIMS_PER_SIZE; i++) mean += simResults[i]
-    mean /= SIMS_PER_SIZE
-
-    const probabilities: number[] = []
-    for (let m = 1; m <= 10; m++) {
-      // P(return ≥ m) — binary search lower bound on the sorted array
-      let lo = 0
-      let hi = SIMS_PER_SIZE
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1
-        if (simResults[mid] < m) lo = mid + 1
-        else hi = mid
-      }
-      probabilities.push((SIMS_PER_SIZE - lo) / SIMS_PER_SIZE)
-    }
-
-    const totalWeight = inputs.goalWeights.reduce((s, w) => s + w, 0) || 1
-    const score = probabilities.reduce(
-      (s, p, i) => s + p * (inputs.goalWeights[i] / totalWeight),
-      0,
+  // Pass 1: coarse search across all 290 candidate sizes. Per-size seed mix
+  // keeps draws uncorrelated across sizes while a full re-run with the same
+  // input config stays bit-stable.
+  const results: SizeResult[] = PORTFOLIO_SIZES.map((n, sizeIdx) => {
+    const rng = makeRng(seed ^ (sizeIdx * 0x9e3779b9))
+    return computeSizeResult(
+      n,
+      SEARCH_SIMS,
+      inputs,
+      buckets,
+      cdf,
+      cap,
+      returnsBuf,
+      allocsBuf,
+      searchScratch,
+      totalWeight,
+      rng,
     )
-
-    return {
-      portfolioSize: n,
-      median,
-      max,
-      min,
-      mean,
-      probabilities,
-      score,
-    }
   })
 
-  const optimal = results.reduce(
-    (best, r) => (r.score > best.score ? r : best),
-    results[0],
+  let optimalIdx = 0
+  for (let i = 1; i < results.length; i++) {
+    if (results[i].score > results[optimalIdx].score) optimalIdx = i
+  }
+
+  // Pass 2: 2,000,000-sim rerun at the chosen optimum. The XOR constant
+  // perturbs the seed so the fine pass doesn't replay coarse-pass draws.
+  const fineScratch = new Float64Array(SIMS_PER_SIZE)
+  const fineRng = makeRng((seed ^ (optimalIdx * 0x9e3779b9)) ^ 0x85ebca77)
+  const optimalFine = computeSizeResult(
+    results[optimalIdx].portfolioSize,
+    SIMS_PER_SIZE,
+    inputs,
+    buckets,
+    cdf,
+    cap,
+    returnsBuf,
+    allocsBuf,
+    fineScratch,
+    totalWeight,
+    fineRng,
   )
+  // Swap the coarse entry for the fine-resolution one so the table/chart at
+  // the optimal row also shows the high-precision numbers.
+  results[optimalIdx] = optimalFine
 
   return {
-    optimalSize: optimal.portfolioSize,
+    optimalSize: optimalFine.portfolioSize,
     results,
-    optimal,
+    optimal: optimalFine,
   }
 }
 
@@ -256,5 +346,5 @@ export const DEFAULT_INPUTS: SimulationInputs = {
   ticketSize: 'uniform',
   followOnReservePct: 30,
   followOnPolicy: 'all',
-  goalWeights: [10, 9, 7, 5, 4, 3, 2, 2, 1, 1],
+  goalWeights: [50, 50, 50, 50, 50, 50, 50, 50, 50, 50],
 }
